@@ -1,0 +1,207 @@
+@* 
+    EventCard Component
+    ==================
+    A reusable card that supports two modes:
+      • ReadOnly = false  → editable fields with two-way binding (@bind-*)
+      • ReadOnly = true   → display-only view
+
+    Two-way binding is implemented using the @bind directive on each input,
+    which expands to value + @oninput/onchange handler pairs under the hood.
+    The parent passes EventChanged to receive the updated model.
+*@
+
+@using EventManagerApp.Models
+@inject SessionStateService Session
+
+<div class="event-card @(IsEditing ? "event-card--editing" : "") @(Model.IsPublished ? "" : "event-card--draft")">
+
+    @* ── Category badge ── *@
+    <div class="card-category">@Model.Category</div>
+
+    @if (IsEditing)
+    {
+        @* ── EDIT MODE: two-way bound fields ── *@
+        <div class="card-edit-body">
+            <div class="field-group">
+                <label>Event Name</label>
+                <input class="field-input" @bind="Model.Name" @bind:event="oninput"
+                       placeholder="Enter event name…" />
+            </div>
+
+            <div class="field-group">
+                <label>Description</label>
+                <textarea class="field-input field-textarea"
+                          @bind="Model.Description" @bind:event="oninput"
+                          placeholder="Describe your event…" rows="3"></textarea>
+            </div>
+
+            <div class="field-row">
+                <div class="field-group">
+                    <label>Date</label>
+                    <input type="date" class="field-input"
+                           @bind="Model.Date" @bind:format="yyyy-MM-dd" />
+                </div>
+                <div class="field-group">
+                    <label>Capacity</label>
+                    <input type="number" class="field-input"
+                           @bind="Model.Capacity" min="1" max="10000" />
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label>Location</label>
+                <input class="field-input" @bind="Model.Location" @bind:event="oninput"
+                       placeholder="Venue or online link…" />
+            </div>
+
+            <div class="field-group">
+                <label>Category</label>
+                <select class="field-input" @bind="Model.Category">
+                    @foreach (var cat in Categories)
+                    {
+                        <option value="@cat">@cat</option>
+                    }
+                </select>
+            </div>
+
+            <div class="field-group">
+                <label class="toggle-label">
+                    <input type="checkbox" @bind="Model.IsPublished" />
+                    <span>Published (visible to attendees)</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="card-actions">
+            <button class="btn-primary btn-sm" @onclick="Save">Save Event</button>
+            <button class="btn-ghost btn-sm" @onclick="CancelEdit">Cancel</button>
+        </div>
+    }
+    else
+    {
+        @* ── VIEW MODE ── *@
+        <div class="card-header">
+            <h3 class="card-title">@Model.Name</h3>
+            @if (!Model.IsPublished)
+            {
+                <span class="draft-badge">Draft</span>
+            }
+        </div>
+
+        <p class="card-description">@Model.Description</p>
+
+        <div class="card-meta">
+            <div class="meta-item">
+                <span class="meta-icon">📅</span>
+                <span>@Model.Date.ToString("MMM d, yyyy")</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-icon">📍</span>
+                <span>@Model.Location</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-icon">👥</span>
+                <span>@Model.AttendeeCount / @Model.Capacity</span>
+            </div>
+        </div>
+
+        @* Capacity fill bar *@
+        <div class="capacity-bar-track">
+            <div class="capacity-bar-fill @(Model.IsFull ? "full" : "")"
+                 style="width: @(Math.Min(Model.FillPercentage, 100))%"></div>
+        </div>
+        <div class="capacity-label">
+            @if (Model.IsFull)
+            { <span class="full-label">SOLD OUT</span> }
+            else
+            { <span>@((int)(100 - Model.FillPercentage))% seats remaining</span> }
+        </div>
+
+        @if (Model.Tags.Any())
+        {
+            <div class="card-tags">
+                @foreach (var tag in Model.Tags)
+                {
+                    <span class="tag">#@tag</span>
+                }
+            </div>
+        }
+
+        <div class="card-actions">
+            @if (ShowRegisterButton && Session.IsAuthenticated)
+            {
+                @if (Session.IsRegisteredForEvent(Model.Id))
+                {
+                    <button class="btn-registered" disabled>✓ Registered</button>
+                }
+                else if (!Model.IsFull)
+                {
+                    <button class="btn-primary btn-sm" @onclick="RegisterCurrentUser">
+                        Register
+                    </button>
+                }
+            }
+            @if (ShowEditButton)
+            {
+                <button class="btn-outline btn-sm" @onclick="StartEdit">Edit</button>
+            }
+            @if (ShowDeleteButton)
+            {
+                <button class="btn-danger btn-sm" @onclick="() => OnDelete.InvokeAsync(Model.Id)">Delete</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EventModel Model { get; set; } = default!;
+    [Parameter] public EventCallback<EventModel> EventChanged { get; set; }
+    [Parameter] public EventCallback<int> OnDelete { get; set; }
+    [Parameter] public bool ShowEditButton { get; set; } = false;
+    [Parameter] public bool ShowDeleteButton { get; set; } = false;
+    [Parameter] public bool ShowRegisterButton { get; set; } = true;
+
+    private bool IsEditing { get; set; } = false;
+    private EventModel _snapshot = default!;
+
+    private static readonly string[] Categories =
+        { "Conference", "Workshop", "Masterclass", "Networking", "Hackathon", "Webinar", "Other" };
+
+    private void StartEdit()
+    {
+        // Snapshot for cancel support
+        _snapshot = new EventModel
+        {
+            Id = Model.Id, Name = Model.Name, Description = Model.Description,
+            Date = Model.Date, Location = Model.Location, Capacity = Model.Capacity,
+            Category = Model.Category, IsPublished = Model.IsPublished,
+            Tags = new List<string>(Model.Tags)
+        };
+        IsEditing = true;
+    }
+
+    private async Task Save()
+    {
+        IsEditing = false;
+        await EventChanged.InvokeAsync(Model);
+    }
+
+    private void CancelEdit()
+    {
+        // Restore snapshot to discard unsaved edits
+        Model.Name = _snapshot.Name;
+        Model.Description = _snapshot.Description;
+        Model.Date = _snapshot.Date;
+        Model.Location = _snapshot.Location;
+        Model.Capacity = _snapshot.Capacity;
+        Model.Category = _snapshot.Category;
+        Model.IsPublished = _snapshot.IsPublished;
+        IsEditing = false;
+    }
+
+    private void RegisterCurrentUser()
+    {
+        if (Session.CurrentUser == null) return;
+        Session.RegisterForEvent(Model.Id);
+    }
+}

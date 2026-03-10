@@ -1,0 +1,236 @@
+@page "/attendance"
+@inject EventService EventSvc
+@inject SessionStateService Session
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>Attendance Tracker – EventOS</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <div class="auth-gate">
+        <div class="auth-gate-icon">🔒</div>
+        <h2>Sign In Required</h2>
+        <p>Please create an account to access the attendance tracker.</p>
+        <a href="/register" class="btn-primary">Create Account</a>
+    </div>
+    return;
+}
+
+<div class="page-header">
+    <h1>Attendance Tracker</h1>
+    <p class="page-subtitle">Manage check-ins across all your events.</p>
+</div>
+
+@* Event selector *@
+<div class="event-selector">
+    @foreach (var ev in EventSvc.GetAll())
+    {
+        <button class="event-tab @(SelectedEventId == ev.Id ? "active" : "")"
+                @onclick="() => SelectEvent(ev.Id)">
+            @ev.Name
+            <span class="tab-count">@ev.AttendeeCount</span>
+        </button>
+    }
+</div>
+
+@if (ActiveEvent != null)
+{
+    <div class="tracker-layout">
+
+        @* ── Stats row ── *@
+        <div class="stats-row">
+            <div class="tracker-stat">
+                <span class="tstat-num">@ActiveEvent.AttendeeCount</span>
+                <span class="tstat-label">Registered</span>
+            </div>
+            <div class="tracker-stat">
+                <span class="tstat-num">@CheckedInCount</span>
+                <span class="tstat-label">Checked In</span>
+            </div>
+            <div class="tracker-stat">
+                <span class="tstat-num">@ActiveEvent.Capacity</span>
+                <span class="tstat-label">Capacity</span>
+            </div>
+            <div class="tracker-stat">
+                <span class="tstat-num">@SeatsLeft</span>
+                <span class="tstat-label">Seats Left</span>
+            </div>
+        </div>
+
+        @* Progress ring *@
+        <div class="progress-section">
+            <svg class="progress-ring" width="120" height="120" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="10" />
+                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="10"
+                        stroke-dasharray="@Circumference"
+                        stroke-dashoffset="@DashOffset"
+                        stroke-linecap="round"
+                        transform="rotate(-90 60 60)" />
+                <text x="60" y="56" text-anchor="middle" class="ring-num">@CheckedInPct%</text>
+                <text x="60" y="72" text-anchor="middle" class="ring-label">checked in</text>
+            </svg>
+        </div>
+
+        @* ── Check-in search ── *@
+        <div class="checkin-controls">
+            <input class="search-input"
+                   placeholder="Search attendee by name or email…"
+                   @bind="AttendeeSearch"
+                   @bind:event="oninput" />
+            <select class="filter-select" @bind="StatusFilter">
+                <option value="">All Statuses</option>
+                <option value="Registered">Registered</option>
+                <option value="CheckedIn">Checked In</option>
+                <option value="Cancelled">Cancelled</option>
+                <option value="NoShow">No Show</option>
+            </select>
+        </div>
+
+        @* ── Attendee table ── *@
+        @if (!FilteredAttendees.Any())
+        {
+            <div class="empty-state">
+                <p>No attendees match your search.</p>
+            </div>
+        }
+        else
+        {
+            <div class="attendee-table">
+                <div class="table-header">
+                    <span>Name</span>
+                    <span>Email</span>
+                    <span>Status</span>
+                    <span>Checked In</span>
+                    <span>Action</span>
+                </div>
+                @foreach (var att in FilteredAttendees)
+                {
+                    <div class="table-row @(att.IsCheckedIn ? "row-checked" : "")">
+                        <span class="att-name">
+                            <span class="att-avatar">@att.Name[0]</span>
+                            @att.Name
+                        </span>
+                        <span class="att-email">@att.Email</span>
+                        <span class="status-pill status-@att.Status.ToString().ToLower()">
+                            @att.Status
+                        </span>
+                        <span class="att-time">
+                            @(att.IsCheckedIn ? att.CheckedInAt.ToString("h:mm tt") : "—")
+                        </span>
+                        <span>
+                            @if (!att.IsCheckedIn && att.Status != AttendanceStatus.Cancelled)
+                            {
+                                <button class="btn-checkin"
+                                        @onclick="() => CheckIn(att.UserId)">
+                                    Check In
+                                </button>
+                            }
+                            else if (att.IsCheckedIn)
+                            {
+                                <span class="checked-badge">✓ Done</span>
+                            }
+                        </span>
+                    </div>
+                }
+            </div>
+        }
+
+        @* ── Manual add attendee ── *@
+        <div class="manual-add-section">
+            <h3>Walk-In Registration</h3>
+            <div class="manual-add-form">
+                <input class="form-input" placeholder="Full name"
+                       @bind="WalkInName" @bind:event="oninput" />
+                <input class="form-input" placeholder="Email address" type="email"
+                       @bind="WalkInEmail" @bind:event="oninput" />
+                <button class="btn-primary"
+                        @onclick="AddWalkIn"
+                        disabled="@(string.IsNullOrWhiteSpace(WalkInName) || string.IsNullOrWhiteSpace(WalkInEmail))">
+                    Add & Check In
+                </button>
+            </div>
+            @if (!string.IsNullOrEmpty(WalkInMessage))
+            {
+                <div class="alert @(WalkInSuccess ? "alert-success" : "alert-error")">@WalkInMessage</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private int SelectedEventId { get; set; }
+    private string AttendeeSearch { get; set; } = string.Empty;
+    private string StatusFilter { get; set; } = string.Empty;
+    private string WalkInName { get; set; } = string.Empty;
+    private string WalkInEmail { get; set; } = string.Empty;
+    private string WalkInMessage { get; set; } = string.Empty;
+    private bool WalkInSuccess { get; set; }
+
+    private EventModel? ActiveEvent => EventSvc.GetById(SelectedEventId);
+
+    private int CheckedInCount => ActiveEvent?.Attendees.Count(a => a.IsCheckedIn) ?? 0;
+    private int SeatsLeft => (ActiveEvent?.Capacity ?? 0) - (ActiveEvent?.AttendeeCount ?? 0);
+    private int CheckedInPct => ActiveEvent?.AttendeeCount > 0
+        ? (int)((double)CheckedInCount / ActiveEvent.AttendeeCount * 100) : 0;
+
+    // SVG ring maths
+    private const double Circumference = 2 * Math.PI * 50; // r=50
+    private double DashOffset => Circumference - (CheckedInPct / 100.0 * Circumference);
+
+    private IEnumerable<AttendeeRecord> FilteredAttendees => (ActiveEvent?.Attendees ?? [])
+        .Where(a => string.IsNullOrEmpty(AttendeeSearch)
+                    || a.Name.Contains(AttendeeSearch, StringComparison.OrdinalIgnoreCase)
+                    || a.Email.Contains(AttendeeSearch, StringComparison.OrdinalIgnoreCase))
+        .Where(a => string.IsNullOrEmpty(StatusFilter)
+                    || a.Status.ToString() == StatusFilter);
+
+    protected override void OnInitialized()
+    {
+        EventSvc.OnEventsChanged += StateHasChanged;
+        var first = EventSvc.GetAll().FirstOrDefault();
+        if (first != null) SelectedEventId = first.Id;
+    }
+
+    public void Dispose() => EventSvc.OnEventsChanged -= StateHasChanged;
+
+    private void SelectEvent(int id)
+    {
+        SelectedEventId = id;
+        AttendeeSearch = string.Empty;
+        StatusFilter = string.Empty;
+        WalkInMessage = string.Empty;
+    }
+
+    private void CheckIn(string userId)
+        => EventSvc.CheckIn(SelectedEventId, userId);
+
+    private void AddWalkIn()
+    {
+        if (ActiveEvent == null) return;
+
+        var record = new AttendeeRecord
+        {
+            UserId = Guid.NewGuid().ToString(),
+            Name = WalkInName.Trim(),
+            Email = WalkInEmail.Trim(),
+            IsCheckedIn = true,
+            Status = AttendanceStatus.CheckedIn,
+            CheckedInAt = DateTime.Now
+        };
+
+        var ok = EventSvc.RegisterAttendee(SelectedEventId, record);
+        if (ok)
+        {
+            WalkInMessage = $"{record.Name} added and checked in successfully.";
+            WalkInSuccess = true;
+            WalkInName = string.Empty;
+            WalkInEmail = string.Empty;
+        }
+        else
+        {
+            WalkInMessage = "Could not add attendee — event may be full or email already registered.";
+            WalkInSuccess = false;
+        }
+    }
+}

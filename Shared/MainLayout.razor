@@ -1,0 +1,62 @@
+@inherits LayoutComponentBase
+@inject SessionStateService Session
+@implements IDisposable
+
+<div class="app-shell">
+    <header class="app-header">
+        <div class="header-inner">
+            <a href="/" class="brand">
+                <span class="brand-icon">◈</span>
+                <span class="brand-name">EventOS</span>
+            </a>
+            <nav class="main-nav">
+                <NavLink href="/" Match="NavLinkMatch.All">Home</NavLink>
+                <NavLink href="/events">Events</NavLink>
+                <NavLink href="/attendance">Attendance</NavLink>
+                <NavLink href="/copilot-summary">Copilot Log</NavLink>
+            </nav>
+            <div class="header-auth">
+                @if (Session.IsAuthenticated)
+                {
+                    <div class="user-badge">
+                        <span class="user-avatar">@Session.CurrentUser!.FullName[0]</span>
+                        <span class="user-name">@Session.CurrentUser.FullName</span>
+                        <button class="btn-ghost" @onclick="Logout">Sign Out</button>
+                    </div>
+                }
+                else
+                {
+                    <a href="/register" class="btn-primary">Get Started</a>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main class="page-content">
+        @Body
+    </main>
+
+    <footer class="app-footer">
+        <div class="footer-inner">
+            <span>© 2025 EventOS · Built with Blazor WebAssembly</span>
+            <span class="footer-sep">·</span>
+            <a href="/copilot-summary">GitHub Copilot assisted development</a>
+        </div>
+    </footer>
+</div>
+
+@code {
+    protected override void OnInitialized()
+        => Session.OnStateChanged += StateHasChanged;
+
+    public void Dispose()
+        => Session.OnStateChanged -= StateHasChanged;
+
+    private void Logout()
+    {
+        Session.Logout();
+        Navigation.NavigateTo("/");
+    }
+
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+}

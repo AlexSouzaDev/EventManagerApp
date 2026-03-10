@@ -1,0 +1,17 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Page Not Found</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <div class="not-found-container">
+                <div class="not-found-code">404</div>
+                <h2>Oops! This page doesn't exist.</h2>
+                <p>The page you're looking for has wandered off the schedule.</p>
+                <a href="/" class="btn-primary">Back to Home</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

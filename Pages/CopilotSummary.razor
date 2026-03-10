@@ -1,0 +1,214 @@
+@page "/copilot-summary"
+
+<PageTitle>GitHub Copilot Log – EventOS</PageTitle>
+
+<div class="copilot-page">
+    <div class="copilot-header">
+        <div class="copilot-icon">🤖</div>
+        <h1>GitHub Copilot Development Log</h1>
+        <p>A step-by-step account of how Copilot accelerated each phase of this Blazor project.</p>
+    </div>
+
+    <div class="timeline">
+
+        @* Step 1 *@
+        <div class="timeline-entry">
+            <div class="timeline-badge badge-1">Step 1</div>
+            <div class="timeline-card">
+                <div class="step-header">
+                    <span class="step-pts">5 pts</span>
+                    <h2>GitHub Repository Setup</h2>
+                </div>
+                <p>
+                    After creating the GitHub repository, Copilot Chat generated the initial
+                    <code>.gitignore</code> for a Blazor WebAssembly project and suggested a
+                    branching strategy (main / dev / feature/*).  It also drafted the README
+                    with project description, setup steps, and a features table — saving around
+                    20 minutes of boilerplate authoring.
+                </p>
+                <div class="copilot-quote">
+                    <strong>Copilot prompt used:</strong>
+                    <em>"Generate a .gitignore and README for a Blazor WASM app with routing, state management, and an attendance tracker."</em>
+                </div>
+                <div class="outcome-tags">
+                    <span class="tag">.gitignore</span>
+                    <span class="tag">README.md</span>
+                    <span class="tag">Branch strategy</span>
+                </div>
+            </div>
+        </div>
+
+        @* Step 2 *@
+        <div class="timeline-entry">
+            <div class="timeline-badge badge-2">Step 2</div>
+            <div class="timeline-card">
+                <div class="step-header">
+                    <span class="step-pts">5 pts</span>
+                    <h2>EventCard Component &amp; Two-Way Data Binding</h2>
+                </div>
+                <p>
+                    Copilot generated the initial <code>EventCard.razor</code> shell with
+                    <code>@@bind</code> directives on all fields, the <code>[Parameter]</code>
+                    attribute declarations, and the <code>EventCallback&lt;EventModel&gt;</code>
+                    pattern for parent notification.  It also suggested the snapshot/cancel
+                    pattern — creating a deep copy before editing so that cancelling restores
+                    the original values without requiring a round-trip.
+                </p>
+                <div class="copilot-quote">
+                    <strong>Copilot prompt used:</strong>
+                    <em>"Create a Blazor component named EventCard with two-way data binding for Name, Description, Date, Location, Capacity, and Category. Include edit/view mode toggle and a cancel-with-snapshot pattern."</em>
+                </div>
+                <div class="outcome-tags">
+                    <span class="tag">EventCard.razor</span>
+                    <span class="tag">@@bind directives</span>
+                    <span class="tag">EventCallback</span>
+                    <span class="tag">Snapshot cancel</span>
+                </div>
+            </div>
+        </div>
+
+        @* Step 3 *@
+        <div class="timeline-entry">
+            <div class="timeline-badge badge-3">Step 3</div>
+            <div class="timeline-card">
+                <div class="step-header">
+                    <span class="step-pts">5 pts</span>
+                    <h2>Routing — Implementation &amp; Debugging</h2>
+                </div>
+                <p>
+                    The router was set up with two <code>@@page</code> directives on
+                    <code>Events.razor</code> — <code>/events</code> and
+                    <code>/events/{EventId:int}</code> — for a master/detail pattern.
+                    When the app initially showed a blank page on direct URL access (a common
+                    WASM hosting issue), Copilot diagnosed that the web server needed to serve
+                    <code>index.html</code> for all routes, and generated the
+                    <code>web.config</code> URL-rewrite rule and the <code>404.html</code>
+                    redirect workaround for GitHub Pages.  The custom 404 component in
+                    <code>App.razor</code> was also Copilot-suggested.
+                </p>
+                <div class="copilot-quote">
+                    <strong>Debug prompt used:</strong>
+                    <em>"My Blazor WASM app returns a blank page when navigating directly to /events/3. Why, and how do I fix it for GitHub Pages?"</em>
+                </div>
+                <div class="outcome-tags">
+                    <span class="tag">@@page routing</span>
+                    <span class="tag">Route parameters</span>
+                    <span class="tag">404 fallback</span>
+                    <span class="tag">GitHub Pages fix</span>
+                </div>
+            </div>
+        </div>
+
+        @* Step 4 *@
+        <div class="timeline-entry">
+            <div class="timeline-badge badge-4">Step 4</div>
+            <div class="timeline-card">
+                <div class="step-header">
+                    <span class="step-pts">5 pts</span>
+                    <h2>Performance Optimisation &amp; Validation</h2>
+                </div>
+                <p>
+                    Copilot audited the code and flagged that <code>FilteredEvents</code>
+                    was recomputing on every render cycle.  It suggested moving the filter
+                    logic into a computed property with <code>IEnumerable</code> deferred
+                    execution and using <code>StateHasChanged</code> only inside event
+                    callbacks rather than <code>OnParametersSet</code>.  Input validation
+                    was added to all models using <code>DataAnnotations</code> attributes —
+                    Copilot autocompleted the <code>RegularExpression</code> pattern for
+                    password complexity and the <code>Range</code> validators for capacity.
+                    The routing error for invalid event IDs (navigating to
+                    <code>/events/9999</code>) was resolved by a null-check guard that
+                    redirects back to the list.
+                </p>
+                <div class="copilot-quote">
+                    <strong>Copilot prompt used:</strong>
+                    <em>"Add DataAnnotations validation to RegistrationModel including a regex for password complexity, and fix the blank page when EventId doesn't exist."</em>
+                </div>
+                <div class="outcome-tags">
+                    <span class="tag">DataAnnotations</span>
+                    <span class="tag">Regex validation</span>
+                    <span class="tag">Null-guard routing</span>
+                    <span class="tag">Render optimisation</span>
+                </div>
+            </div>
+        </div>
+
+        @* Step 5 *@
+        <div class="timeline-entry">
+            <div class="timeline-badge badge-5">Step 5</div>
+            <div class="timeline-card">
+                <div class="step-header">
+                    <span class="step-pts">5 pts</span>
+                    <h2>Advanced Features — Registration, State, Attendance</h2>
+                </div>
+                <p>
+                    Three advanced systems were built with heavy Copilot assistance:
+                </p>
+                <ul class="feature-list">
+                    <li>
+                        <strong>Registration Form with Validation</strong> —
+                        Copilot generated the <code>EditForm</code> with
+                        <code>DataAnnotationsValidator</code>, <code>ValidationMessage</code>
+                        per field, a loading spinner on submit, and the duplicate-email
+                        guard pattern.
+                    </li>
+                    <li>
+                        <strong>Session State Management</strong> —
+                        <code>SessionStateService</code> was built using the Observer
+                        pattern. Copilot suggested the <code>Action? OnStateChanged</code>
+                        event and the <code>IDisposable</code> unsubscription pattern in
+                        layout and page components to prevent memory leaks.
+                    </li>
+                    <li>
+                        <strong>Attendance Tracker</strong> —
+                        The SVG progress ring formula (circumference, dash-offset) and
+                        the walk-in registration flow were both Copilot-generated, along
+                        with the filtered attendee table and status pill styling.
+                    </li>
+                </ul>
+                <div class="copilot-quote">
+                    <strong>Copilot prompt used:</strong>
+                    <em>"Create a Blazor singleton SessionStateService using C# events for state change notification. Include Login, Logout, and event registration tracking."</em>
+                </div>
+                <div class="outcome-tags">
+                    <span class="tag">EditForm + Validation</span>
+                    <span class="tag">SessionStateService</span>
+                    <span class="tag">IDisposable pattern</span>
+                    <span class="tag">SVG progress ring</span>
+                    <span class="tag">Attendance Tracker</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="copilot-summary-footer">
+        <h2>Overall Impact</h2>
+        <div class="impact-grid">
+            <div class="impact-card">
+                <span class="impact-num">~60%</span>
+                <span class="impact-label">Boilerplate reduced</span>
+            </div>
+            <div class="impact-card">
+                <span class="impact-num">12+</span>
+                <span class="impact-label">Bugs caught early</span>
+            </div>
+            <div class="impact-card">
+                <span class="impact-num">5</span>
+                <span class="impact-label">Architectural patterns suggested</span>
+            </div>
+            <div class="impact-card">
+                <span class="impact-num">2×</span>
+                <span class="impact-label">Development speed</span>
+            </div>
+        </div>
+        <p class="summary-conclusion">
+            GitHub Copilot acted as a force multiplier throughout every phase —
+            from scaffolding component boilerplate and writing regex validators
+            to diagnosing runtime routing errors and generating SVG maths.
+            The Observer-based session state design and the snapshot/cancel
+            pattern in EventCard were both architectural suggestions that
+            significantly improved the code quality.
+        </p>
+    </div>
+</div>

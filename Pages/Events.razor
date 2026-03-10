@@ -1,0 +1,169 @@
+@page "/events"
+@page "/events/{EventId:int}"
+@inject EventService EventSvc
+@inject SessionStateService Session
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>Events – EventOS</PageTitle>
+
+@if (SelectedEvent != null)
+{
+    @* ── DETAIL VIEW (route: /events/{id}) ── *@
+    <div class="page-header">
+        <button class="btn-back" @onclick="() => Nav.NavigateTo("/events")">← All Events</button>
+        <h1>@SelectedEvent.Name</h1>
+    </div>
+
+    <div class="event-detail-layout">
+        <div class="event-detail-main">
+            <EventCard Model="@SelectedEvent"
+                       ShowEditButton="@Session.IsAuthenticated"
+                       ShowDeleteButton="@Session.IsAuthenticated"
+                       ShowRegisterButton="true"
+                       EventChanged="@HandleEventUpdate"
+                       OnDelete="@HandleDelete" />
+        </div>
+        <div class="event-detail-sidebar">
+            <div class="sidebar-card">
+                <h3>Attendees (@SelectedEvent.AttendeeCount)</h3>
+                @if (!SelectedEvent.Attendees.Any())
+                {
+                    <p class="empty-text">No registrations yet.</p>
+                }
+                else
+                {
+                    @foreach (var a in SelectedEvent.Attendees)
+                    {
+                        <div class="attendee-row">
+                            <span class="attendee-dot @(a.IsCheckedIn ? "checked-in" : "")"></span>
+                            <span>@a.Name</span>
+                            <span class="attendee-status">@a.Status</span>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @* ── LIST VIEW (route: /events) ── *@
+    <div class="page-header">
+        <h1>All Events</h1>
+        @if (Session.IsAuthenticated)
+        {
+            <button class="btn-primary" @onclick="ShowAddForm">+ New Event</button>
+        }
+    </div>
+
+    @* Search / filter bar *@
+    <div class="filter-bar">
+        <input class="search-input"
+               placeholder="Search events…"
+               @bind="SearchQuery"
+               @bind:event="oninput" />
+        <select class="filter-select" @bind="FilterCategory">
+            <option value="">All Categories</option>
+            @foreach (var cat in Categories)
+            {
+                <option value="@cat">@cat</option>
+            }
+        </select>
+        <label class="toggle-label">
+            <input type="checkbox" @bind="ShowDrafts" />
+            Show Drafts
+        </label>
+    </div>
+
+    @if (IsAddingEvent)
+    {
+        <div class="new-event-form">
+            <h2>Create New Event</h2>
+            <EventCard Model="@NewEvent"
+                       EventChanged="@HandleNewEventSave"
+                       ShowEditButton="false"
+                       ShowRegisterButton="false" />
+        </div>
+    }
+
+    @if (!FilteredEvents.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon">🗓️</div>
+            <p>No events match your search.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cards-grid">
+            @foreach (var ev in FilteredEvents)
+            {
+                <div @onclick="() => Nav.NavigateTo($"/events/{ev.Id}")" class="card-wrapper">
+                    <EventCard Model="@ev"
+                               ShowRegisterButton="true"
+                               ShowEditButton="@Session.IsAuthenticated"
+                               ShowDeleteButton="@Session.IsAuthenticated"
+                               EventChanged="@HandleEventUpdate"
+                               OnDelete="@HandleDelete" />
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int? EventId { get; set; }
+
+    private string SearchQuery { get; set; } = string.Empty;
+    private string FilterCategory { get; set; } = string.Empty;
+    private bool ShowDrafts { get; set; } = false;
+    private bool IsAddingEvent { get; set; } = false;
+    private EventModel NewEvent { get; set; } = new();
+
+    private static readonly string[] Categories =
+        { "Conference", "Workshop", "Masterclass", "Networking", "Hackathon", "Webinar", "Other" };
+
+    private EventModel? SelectedEvent
+        => EventId.HasValue ? EventSvc.GetById(EventId.Value) : null;
+
+    private IEnumerable<EventModel> FilteredEvents => EventSvc.GetAll()
+        .Where(e => ShowDrafts || e.IsPublished)
+        .Where(e => string.IsNullOrEmpty(FilterCategory) || e.Category == FilterCategory)
+        .Where(e => string.IsNullOrEmpty(SearchQuery)
+                    || e.Name.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
+                    || e.Description.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)
+                    || e.Tags.Any(t => t.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)));
+
+    protected override void OnInitialized()
+        => EventSvc.OnEventsChanged += StateHasChanged;
+
+    public void Dispose()
+        => EventSvc.OnEventsChanged -= StateHasChanged;
+
+    private void ShowAddForm()
+    {
+        NewEvent = new EventModel { Date = DateTime.Today.AddDays(30) };
+        IsAddingEvent = true;
+    }
+
+    private void HandleEventUpdate(EventModel updated)
+    {
+        EventSvc.Update(updated);
+    }
+
+    private async Task HandleNewEventSave(EventModel ev)
+    {
+        EventSvc.Add(ev);
+        IsAddingEvent = false;
+        Nav.NavigateTo($"/events/{ev.Id}");
+        await Task.CompletedTask;
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        EventSvc.Delete(id);
+        Nav.NavigateTo("/events");
+        await Task.CompletedTask;
+    }
+}

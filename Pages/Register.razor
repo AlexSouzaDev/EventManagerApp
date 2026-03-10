@@ -1,0 +1,178 @@
+@page "/register"
+@inject SessionStateService Session
+@inject NavigationManager Nav
+
+<PageTitle>Create Account – EventOS</PageTitle>
+
+@if (RegistrationComplete)
+{
+    <div class="success-panel">
+        <div class="success-icon">✓</div>
+        <h2>Welcome, @Session.CurrentUser!.FirstName()!</h2>
+        <p>Your account has been created and you're now signed in.</p>
+        <a href="/events" class="btn-primary btn-lg">Browse Events</a>
+    </div>
+}
+else
+{
+    <div class="auth-layout">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1>Create Account</h1>
+                <p>Join EventOS to register for events and track attendance.</p>
+            </div>
+
+            <EditForm Model="@FormModel" OnValidSubmit="HandleValidSubmit">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(GlobalError))
+                {
+                    <div class="alert alert-error">@GlobalError</div>
+                }
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fname">First Name</label>
+                        <InputText id="fname" class="form-input" @bind-Value="FormModel.FirstName"
+                                   placeholder="Jane" />
+                        <ValidationMessage For="@(() => FormModel.FirstName)" />
+                    </div>
+                    <div class="form-group">
+                        <label for="lname">Last Name</label>
+                        <InputText id="lname" class="form-input" @bind-Value="FormModel.LastName"
+                                   placeholder="Doe" />
+                        <ValidationMessage For="@(() => FormModel.LastName)" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <InputText id="email" class="form-input" @bind-Value="FormModel.Email"
+                               placeholder="jane@example.com" type="email" />
+                    <ValidationMessage For="@(() => FormModel.Email)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="org">Organization</label>
+                    <InputText id="org" class="form-input" @bind-Value="FormModel.Organization"
+                               placeholder="Company or institution" />
+                    <ValidationMessage For="@(() => FormModel.Organization)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="role">Role</label>
+                    <InputSelect id="role" class="form-input" @bind-Value="FormModel.Role">
+                        <option value="Attendee">Attendee</option>
+                        <option value="Organizer">Organizer</option>
+                        <option value="Speaker">Speaker</option>
+                        <option value="Sponsor">Sponsor</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => FormModel.Role)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone (optional)</label>
+                    <InputText id="phone" class="form-input" @bind-Value="FormModel.Phone"
+                               placeholder="+1 555 000 0000" type="tel" />
+                    <ValidationMessage For="@(() => FormModel.Phone)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="pw">Password</label>
+                    <div class="password-wrapper">
+                        <InputText id="pw" class="form-input" @bind-Value="FormModel.Password"
+                                   type="@(ShowPassword ? "text" : "password")"
+                                   placeholder="Min. 8 chars, 1 uppercase, 1 number, 1 symbol" />
+                        <button type="button" class="pw-toggle" @onclick="TogglePassword">
+                            @(ShowPassword ? "Hide" : "Show")
+                        </button>
+                    </div>
+                    <ValidationMessage For="@(() => FormModel.Password)" />
+                    <PasswordStrengthBar Password="@FormModel.Password" />
+                </div>
+
+                <div class="form-group">
+                    <label for="cpw">Confirm Password</label>
+                    <InputText id="cpw" class="form-input" @bind-Value="FormModel.ConfirmPassword"
+                               type="password" placeholder="Repeat password" />
+                    <ValidationMessage For="@(() => FormModel.ConfirmPassword)" />
+                </div>
+
+                <div class="form-group form-group--check">
+                    <label class="check-label">
+                        <InputCheckbox @bind-Value="FormModel.AcceptsTerms" />
+                        <span>I agree to the <a href="#" class="link">Terms of Service</a> and <a href="#" class="link">Privacy Policy</a></span>
+                    </label>
+                    <ValidationMessage For="@(() => FormModel.AcceptsTerms)" />
+                </div>
+
+                <button type="submit" class="btn-primary btn-full @(IsSubmitting ? "btn-loading" : "")"
+                        disabled="@IsSubmitting">
+                    @(IsSubmitting ? "Creating account…" : "Create Account")
+                </button>
+            </EditForm>
+
+            <p class="auth-footer">Already have an account? <a href="/" class="link">Sign in</a></p>
+        </div>
+
+        <div class="auth-aside">
+            <h2>Why join EventOS?</h2>
+            <ul class="benefits-list">
+                <li>✓ One-click event registration</li>
+                <li>✓ QR code check-in at the door</li>
+                <li>✓ Live attendance dashboards</li>
+                <li>✓ Post-event analytics</li>
+                <li>✓ Organiser tools included</li>
+            </ul>
+        </div>
+    </div>
+}
+
+@code {
+    private RegistrationModel FormModel { get; set; } = new();
+    private bool RegistrationComplete { get; set; } = false;
+    private bool IsSubmitting { get; set; } = false;
+    private bool ShowPassword { get; set; } = false;
+    private string GlobalError { get; set; } = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (Session.IsAuthenticated)
+            Nav.NavigateTo("/");
+    }
+
+    private void TogglePassword() => ShowPassword = !ShowPassword;
+
+    private async Task HandleValidSubmit()
+    {
+        IsSubmitting = true;
+        GlobalError = string.Empty;
+
+        // Simulate async account creation (replace with real API call)
+        await Task.Delay(800);
+
+        // Check for duplicate email (in-memory stub)
+        if (FormModel.Email.Equals("taken@example.com", StringComparison.OrdinalIgnoreCase))
+        {
+            GlobalError = "An account with that email already exists.";
+            IsSubmitting = false;
+            return;
+        }
+
+        var session = new UserSession
+        {
+            FullName = FormModel.FullName,
+            Email = FormModel.Email,
+            Role = FormModel.Role,
+            Organization = FormModel.Organization
+        };
+
+        Session.Login(session);
+        RegistrationComplete = true;
+        IsSubmitting = false;
+    }
+}
+
+@* ── inline helper components ── *@
+
+@* PasswordStrengthBar.razor (defined inline for single-file convenience) *@

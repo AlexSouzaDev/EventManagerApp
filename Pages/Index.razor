@@ -1,0 +1,91 @@
+@page "/"
+@inject EventService EventSvc
+@inject SessionStateService Session
+
+<PageTitle>EventOS – Home</PageTitle>
+
+<section class="hero">
+    <div class="hero-content">
+        <div class="hero-eyebrow">Event Management Platform</div>
+        <h1 class="hero-headline">
+            Plan Events.<br />Track Attendance.<br />
+            <span class="headline-accent">Ship Faster.</span>
+        </h1>
+        <p class="hero-sub">
+            A full-featured Blazor WebAssembly app with real-time state management,
+            two-way data binding, and dynamic routing — built with GitHub Copilot.
+        </p>
+        <div class="hero-cta">
+            @if (!Session.IsAuthenticated)
+            {
+                <a href="/register" class="btn-primary btn-lg">Create Account</a>
+            }
+            <a href="/events" class="btn-outline btn-lg">Browse Events</a>
+        </div>
+    </div>
+    <div class="hero-stats">
+        <div class="stat-card">
+            <span class="stat-number">@EventSvc.GetAll().Count</span>
+            <span class="stat-label">Active Events</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-number">@EventSvc.GetAll().Sum(e => e.AttendeeCount)</span>
+            <span class="stat-label">Registrations</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-number">@EventSvc.GetAll().Sum(e => e.Capacity)</span>
+            <span class="stat-label">Total Capacity</span>
+        </div>
+    </div>
+</section>
+
+<section class="upcoming-section">
+    <div class="section-header">
+        <h2>Upcoming Events</h2>
+        <a href="/events" class="link-arrow">View all →</a>
+    </div>
+    <div class="cards-grid">
+        @foreach (var ev in EventSvc.GetAll().Where(e => e.IsPublished).Take(3))
+        {
+            <EventCard Model="@ev"
+                       ShowRegisterButton="true"
+                       EventChanged="@(updated => EventSvc.Update(updated))" />
+        }
+    </div>
+</section>
+
+<section class="features-section">
+    <h2>What's Inside</h2>
+    <div class="features-grid">
+        <div class="feature">
+            <div class="feature-icon">⚡</div>
+            <h3>Two-Way Data Binding</h3>
+            <p>EventCard component uses <code>@@bind</code> directives for live field synchronisation without manual event handlers.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">🗺️</div>
+            <h3>Client-Side Routing</h3>
+            <p>Blazor Router handles SPA navigation with a custom 404 page and route parameters for event detail views.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">🔐</div>
+            <h3>Session State</h3>
+            <p><code>SessionStateService</code> — a DI singleton — propagates login state across all components via C# events.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">✅</div>
+            <h3>Form Validation</h3>
+            <p>Registration form uses <code>DataAnnotationsValidator</code> and <code>ValidationSummary</code> for real-time feedback.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">📊</div>
+            <h3>Attendance Tracker</h3>
+            <p>Live check-in dashboard with per-event statistics, status management, and searchable attendee lists.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon">🤖</div>
+            <h3>Copilot Assisted</h3>
+            <p>Every phase documents where GitHub Copilot accelerated development — from boilerplate to validation logic.</p>
+        </div>
+    </div>
+</section>
